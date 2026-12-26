@@ -1,8 +1,8 @@
 # WMV sorter: play each file, ask what to do with it, then act.
 # Put this script in the folder of WMVs and run it from PowerShell there.
 
-# Windows Media Player, your first choice of player
-$wmp = "$env:ProgramFiles\Windows Media Player\wmplayer.exe"
+# VLC, at its default 64-bit install location
+$vlc = "$env:ProgramFiles\VideoLAN\VLC\vlc.exe"
 
 # Create the destination folders
 # -Force: no error if they already exist. Out-Null: hide the listing.
@@ -16,7 +16,7 @@ $Host.UI.RawUI.WindowTitle = "WMV sorter"
 foreach ($f in Get-ChildItem -File -Filter *.wmv) {
 
     # Play the file. The inner quotes keep names with spaces intact.
-    Start-Process $wmp "`"$($f.FullName)`""
+    Start-Process $vlc "`"$($f.FullName)`""
 
     # Give the player time to open before taking focus back
     Start-Sleep -Seconds 1
@@ -27,8 +27,8 @@ foreach ($f in Get-ChildItem -File -Filter *.wmv) {
     until ($a -in '3', '4', 's', 'q')
 
     # Close the player and wait until it has exited, so the file is
-    # no longer locked. This closes any open Windows Media Player.
-    $p = Get-Process wmplayer -ErrorAction SilentlyContinue
+    # no longer locked. This closes any open VLC window.
+    $p = Get-Process vlc -ErrorAction SilentlyContinue
     $p | Stop-Process
     $p | Wait-Process
 
