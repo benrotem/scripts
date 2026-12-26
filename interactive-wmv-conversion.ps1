@@ -12,14 +12,29 @@ mkdir "output 3", "output 4", processed, skipped -Force | Out-Null
 $shell = New-Object -ComObject WScript.Shell
 $Host.UI.RawUI.WindowTitle = "WMV sorter"
 
+# Windows functions for restoring and positioning another program's window
+Add-Type -AssemblyName System.Windows.Forms
+$win = Add-Type -Name Win -Namespace Native -PassThru -MemberDefinition '
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int ht, bool repaint);'
+# Primary screen, excluding the taskbar
+$area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+
 # Only WMV files in this folder; subfolders are not searched
 foreach ($f in Get-ChildItem -File -Filter *.wmv) {
 
     # Play the file. The inner quotes keep names with spaces intact.
-    Start-Process $vlc "`"$($f.FullName)`""
+    #   --no-fullscreen             start in a window
+    #   --no-qt-video-autoresize    stop VLC resizing itself to the video
+    # -PassThru: keep a handle on the VLC process so we can find its window
+    $v = Start-Process $vlc "--no-fullscreen --no-qt-video-autoresize `"$($f.FullName)`"" -PassThru
 
-    # Give the player time to open before taking focus back
-    Start-Sleep -Seconds 1
+    # Give the player time to open before moving it and taking focus back
+    Start-Sleep -Seconds 2
+    $v.Refresh()
+    # 9 = restore (un-maximise), then place on the left half
+    $win::ShowWindow($v.MainWindowHandle, 9) | Out-Null
+    $win::MoveWindow($v.MainWindowHandle, $area.X, $area.Y, $area.Width / 2, $area.Height, $true) | Out-Null
     $shell.AppActivate("WMV sorter") | Out-Null
 
     # Repeat until the answer is valid. Read-Host requires Enter.
