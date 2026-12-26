@@ -8,17 +8,21 @@ $vlc = "$env:ProgramFiles\VideoLAN\VLC\vlc.exe"
 # -Force: no error if they already exist. Out-Null: hide the listing.
 mkdir "output 3", "output 4", processed, skipped -Force | Out-Null
 
-# Used to pull keyboard focus back from the player, found by window title
+# Used to send a keypress when pulling focus back from the player
 $shell = New-Object -ComObject WScript.Shell
-$Host.UI.RawUI.WindowTitle = "WMV sorter"
 
 # Windows functions for restoring and positioning another program's window
 Add-Type -AssemblyName System.Windows.Forms
 $win = Add-Type -Name Win -Namespace Native -PassThru -MemberDefinition '
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
-[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int ht, bool repaint);'
+[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int ht, bool repaint);
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);'
 # Primary screen, excluding the taskbar
 $area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+
+# The window you launched the script from (it has focus right now)
+$me = $win::GetForegroundWindow()
 
 # Only WMV files in this folder; subfolders are not searched
 foreach ($f in Get-ChildItem -File -Filter *.wmv) {
@@ -35,7 +39,10 @@ foreach ($f in Get-ChildItem -File -Filter *.wmv) {
     # 9 = restore (un-maximise), then place on the left half
     $win::ShowWindow($v.MainWindowHandle, 9) | Out-Null
     $win::MoveWindow($v.MainWindowHandle, $area.X, $area.Y, $area.Width / 2, $area.Height, $true) | Out-Null
-    $shell.AppActivate("WMV sorter") | Out-Null
+    # Windows blocks background programs from taking focus.
+    # Sending an Alt keypress first is a common workaround.
+    $shell.SendKeys('%')
+    $win::SetForegroundWindow($me) | Out-Null
 
     # Repeat until the answer is valid. Read-Host requires Enter.
     do { $a = Read-Host "$($f.Name) [3=mp3, 4=mp4, s=skip, q=quit]" }
